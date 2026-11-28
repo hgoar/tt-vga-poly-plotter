@@ -41,6 +41,10 @@ module tt_um_hgoar_vga_plotter (
     input  wire       clk,
     input  wire       rst_n
 );
+    // rst_n comes from a pin: register it once so a flip-flop, not the pin's
+    // buffer chain, drives the reset of every register.
+    reg rst_n_q;
+    always @(posedge clk) rst_n_q <= rst_n;
  
     // ========================================================================
     // 1. SETTINGS
@@ -67,7 +71,7 @@ module tt_um_hgoar_vga_plotter (
  
     hvsync_generator hvsync_gen (
         .clk(clk),
-        .reset(~rst_n),
+        .reset(~rst_n_q),
         .hsync(hsync),
         .vsync(vsync),
         .display_on(video_active),
@@ -85,7 +89,7 @@ module tt_um_hgoar_vga_plotter (
 
     coefficients coeff_inst (
         .clk(clk), 
-        .rst_n(rst_n),
+        .rst_n(rst_n_q),
         .value(uio_in),
         .select(ui_in[1:0]), 
         .load(ui_in[2]),
@@ -127,8 +131,15 @@ module tt_um_hgoar_vga_plotter (
     // col_1 + col_2 
     reg signed [17:0] y_difference; 
 
+    // Reload signal from a flip-flop instead of logic: worked out one clock
+    // early (pix_x == 798) so it is high on the same clock as pix_x == 799.
+    // Uses the raw rst_n, which is one clock ahead of rst_n_q, so the first
+    // line after reset still lines up.
+    reg line_end;
+    always @(posedge clk) line_end <= ~rst_n | (pix_x == 10'd798);
+
    always @(posedge clk) begin
-        if (~rst_n | (pix_x == 10'd799)) begin                 // back to the left edge, p = -320
+        if (line_end) begin                 // back to the left edge, p = -320
             y_calc       <= Y0;
             y_difference <= col_1;
         end else begin                               // one column right
@@ -203,7 +214,7 @@ module tt_um_hgoar_vga_plotter (
  
    reg [7:0] uo_reg;
     always @(posedge clk) begin
-        if (~rst_n) uo_reg <= 8'h88;     // syncs high (inactive), colour black
+        if (~rst_n_q) uo_reg <= 8'h88;     // syncs high (inactive), colour black
         else        uo_reg <= {hsync, B[0], G[0], R[0], vsync, B[1], G[1], R[1]};
     end
     assign uo_out  = uo_reg;
