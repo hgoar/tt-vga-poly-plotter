@@ -29,3 +29,4 @@ date,commit,commit message,logic cells,std cells,tap cells,utilisation %,setup s
 2026-11-25,db145e3,Updated documentation to reflect new coefficients.v,1302,1527,225,79.64,19.286,0.114,19.286,1.0936,0,0,0,0,26114
 2026-11-25,884378c,Merge branch 'clean_Build-' of https://github.com/hgoar/tt-vga-poly-plotter into clean_Build-,1302,1527,225,79.64,19.286,0.114,19.286,1.0936,0,0,0,0,26114
 2026-11-28,3ea0235,Added registers for rst_n and line_end to improve slew,1291,1516,225,78.58,22.202,0.114,22.202,1.0196,0,0,0,0,26590
+2026-11-30,886d1d8,Merge branch 'clean_Build-' of https://github.com/hgoar/tt-vga-poly-plotter into clean_Build-,1321,1546,225,80.09,19.799,0.109,19.799,1.1145,0,0,0,0,30401
