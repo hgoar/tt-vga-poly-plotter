@@ -19,7 +19,7 @@
  *
  *   1. SETTINGS   Colours, axis position and the coefficients.
  *   2. WIRING     The pins and the sync generator.
- *   3. INPUTS User input coefficients 
+ *   3. INPUTS     User input coefficients 
  *   4. THE CURVE  Difference engine and joined curve.
  *   5. DRAWING    The colour of every pixel, from where it is.
  *
@@ -29,8 +29,6 @@
 
 `default_nettype none
 
-
- 
 module tt_um_hgoar_vga_plotter (
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out,
@@ -41,10 +39,6 @@ module tt_um_hgoar_vga_plotter (
     input  wire       clk,
     input  wire       rst_n
 );
-    // rst_n comes from a pin: register it once so a flip-flop, not the pin's
-    // buffer chain, drives the reset of every register.
-    reg rst_n_q;
-    always @(posedge clk) rst_n_q <= rst_n;
  
     // ========================================================================
     // 1. SETTINGS
@@ -71,7 +65,7 @@ module tt_um_hgoar_vga_plotter (
  
     hvsync_generator hvsync_gen (
         .clk(clk),
-        .reset(~rst_n_q),
+        .reset(~rst_n),
         .hsync(hsync),
         .vsync(vsync),
         .display_on(video_active),
@@ -89,7 +83,7 @@ module tt_um_hgoar_vga_plotter (
 
     coefficients coeff_inst (
         .clk(clk), 
-        .rst_n(rst_n_q),
+        .rst_n(rst_n),
         .value(uio_in),
         .select(ui_in[1:0]), 
         .load(ui_in[2]),
@@ -101,7 +95,7 @@ module tt_um_hgoar_vga_plotter (
     // ========================================================================
     // 4. THE CURVE
     // ========================================================================
-    
+
     // At the current scale of 32 pixels per unit, the screen shows x from -10 to 10
     // The engine starts at the leftmost pixel = -320 where x = -10 and steps one pixel per clock.
     // The coefficients widened to the width of each sum (copying the sign bit),
@@ -214,7 +208,7 @@ module tt_um_hgoar_vga_plotter (
  
    reg [7:0] uo_reg;
     always @(posedge clk) begin
-        if (~rst_n_q) uo_reg <= 8'h88;     // syncs high (inactive), colour black
+        if (~rst_n) uo_reg <= 8'h88;     // syncs high (inactive), colour black
         else        uo_reg <= {hsync, B[0], G[0], R[0], vsync, B[1], G[1], R[1]};
     end
     assign uo_out  = uo_reg;
