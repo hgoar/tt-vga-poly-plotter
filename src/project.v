@@ -132,7 +132,7 @@ module tt_um_hgoar_vga_plotter (
     
 
    always @(posedge clk) begin
-        if (~rst_n | (pix_x == 10'd799)) begin                 // back to the left edge, p = -320
+        if (~rst_n_q | (pix_x == 10'd799)) begin                 // back to the left edge, p = -320
             y_calc       <= Y0;
             y_difference <= col_1;
         end else begin                               // one column right
