@@ -67,14 +67,18 @@ module hvsync_generator (
         end
     end
 
-    // Sync pulses. Low while the counters are inside the sync window.
+    // Sync pulses, low inside the sync window. They are registered, so each is
+    // compared one step early: hsync one clock before, vsync at the end of the
+    // line before, so the pulses line up exactly with hpos and vpos.
     always @(posedge clk) begin
         if (reset) begin
             hsync <= 1'b1;
             vsync <= 1'b1;
         end else begin
             hsync <= ~(hpos >= H_SYNC_START - 1 && hpos <= H_SYNC_END - 1);
-            vsync <= ~(vpos >= V_SYNC_START && vpos <= V_SYNC_END);
+            if (line_end) begin
+                vsync <= ~(vpos >= V_SYNC_START - 1 && vpos <= V_SYNC_END -1);
+            end 
         end
     end
 
