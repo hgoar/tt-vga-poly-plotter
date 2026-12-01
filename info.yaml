@@ -28,7 +28,7 @@ pinout:
   ui[0]: "coefficient select bit 0"
   ui[1]: "coefficient select bit 1"
   ui[2]: "coefficient load"
-  ui[3]: ""
+  ui[3]: "zoom in/out"
   ui[4]: ""
   ui[5]: ""
   ui[6]: ""

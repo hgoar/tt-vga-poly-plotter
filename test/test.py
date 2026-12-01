@@ -1,19 +1,6 @@
 # SPDX-FileCopyrightText: © 2024 Tiny Tapeout
 # SPDX-License-Identifier: Apache-2.0
 #
-# cocotb tests for the VGA polynomial plotter (rebuild) 
-#
-# Currently, the chip draws y = Ax^2 + Bx + C, where A, B, and C are preset values A = 3, B =-5 ans C = 2
-# The current scale is at 32 pixels per integer value of x and y so x = -10 to 10 and y= -7.5 to 7.5 
-# The origin is at the center of the 640 x 480 screen. 
-# A, B and C are fixed in project.v for now, in Q5.3 (real value x 8)
-#
-# Currently there are 5 tests 
-# test_hsync: Tests that the  HSync pulses every 800 clocks and lasts 96 clocks
-# test_vsync: Tests that the VSync pulses every 525 lines and lasts 2 lines
-# test_axes_and_grid: Line 1 has one 2-pixel white y-axis and grey grid lines every 64 pixels (2 units) either side of it
-# test_curve: every green pixel on a whole frame matches the model; saves the frame, as the chip drew it, to output
-
 
 import os
 import struct
