@@ -210,6 +210,10 @@ async def test_axes_and_grid(dut):
     grey = columns_with(samples, row, offset, GREY)
     expected_grid = [x for x in range(0, 640, GRID) if x not in (319, 320)]
     assert grey == expected_grid, f"grid at {grey}, expected {expected_grid}"
+    
+    i = row * LINE + 639 + offset
+    raw = [None if s is None else hex(s) for s in samples[i - 3:i + 4]]
+    dut._log.info(f"col 639 colour = {colour_at(samples, 639, row, offset)}, raw pins around it = {raw}")
  
     others = [x for x in range(640)
               if colour_at(samples, x, row, offset) not in (0, WHITE, GREY, GREEN)]
