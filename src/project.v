@@ -101,9 +101,9 @@ module tt_um_hgoar_vga_plotter (
     // and calculate using adders instead of the multiplier 
 
     // Restart calculating YO at the start of the front porch 
-    wire       setup_reset = (pix_x == 10'd640);
-    wire       setup_step  = (pix_x >= 10'd641) & (pix_x <= 10'd650);
-    wire [3:0] k           = 4'd10 - pix_x[3:0];  
+    wire       setup_reset = (pix_x == 10'd641);
+    wire       setup_step  = (pix_x >= 10'd642) & (pix_x <= 10'd651);
+    wire [3:0] k           = 4'd11 - pix_x[3:0];   
 
     reg signed [8:0] digit_y0, digit_c1;
     always @(*) begin
@@ -130,8 +130,8 @@ module tt_um_hgoar_vga_plotter (
     wire signed [24:0] add_b  = setup_step ? {{6{digit_y0[8]}}, digit_y0, 10'd0}: {{7{y_difference[17]}}, y_difference};
 
 
-    wire signed [24:0] y_step = add_a + add_b;
-    wire signed [24:0] y_next = y_calc + {{7{y_difference[17]}}, y_difference};
+    wire signed [24:0] y_next = add_a + add_b;
+   
 
     wire signed [17:0] dif_a  = setup_step ? (y_difference <<< 1) : y_difference;
     wire signed [17:0] dif_b  = setup_step ? {{9{digit_c1[8]}}, digit_c1} : col_2;
@@ -150,7 +150,7 @@ module tt_um_hgoar_vga_plotter (
             y_calc       <= 25'sd0;
             y_difference <= 18'sd0;
         end else if (setup_step | (pix_x < 10'd640)) begin
-            y_calc       <= y_step;
+            y_calc       <= y_next;
             y_difference <= dif_n;
         end
         // hold Y0 and col_1 ready for column 0
