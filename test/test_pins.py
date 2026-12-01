@@ -1,9 +1,10 @@
-import os
 import cocotb
-from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles, ReadOnly, RisingEdge
-GATE_LEVEL = os.environ.get("GATES") == "yes"
+from cocotb.triggers import ClockCycles, FallingEdge, ReadOnly, RisingEdge
 from constants_and_functions import *
+
+# ui[7:4] are not used by the design. ui[3] is zoom, ui[2] load, ui[1:0] select.
+UNUSED_PINS = 0b11110000
+
 
 @cocotb.test()
 async def test_pin_mapping(dut):
@@ -45,6 +46,7 @@ async def test_pin_mapping(dut):
     got = samples[start + row * LINE + 657]
     assert got == 0b00001000, f"during HSync: pins {got:08b}, expected 00001000"
 
+
 @cocotb.test()
 async def test_bidir_off(dut):
     """The bidirectional pins are only inputs: uio_oe and uio_out stay 0,
@@ -60,12 +62,11 @@ async def test_bidir_off(dut):
             assert out.is_resolvable and int(out) == 0, f"{when}, clock {n}: uio_out = {out}, expected 0"
 
     await check(2 * LINE, "after reset")
-    await FallingEdge(dut.clk)                         # leave ReadOnly before driving pins
-    await load_coefficient(dut, 0b00, fixed_point_5_3(-16))        # drive every uio pattern bit
+    await FallingEdge(dut.clk)                                 # leave ReadOnly before driving pins
+    await load_coefficient(dut, 0b00, fixed_point_5_3(-16))    # drive uio with every bit pattern
     await load_coefficient(dut, 0b01, fixed_point_5_3(15.875))
     await check(2 * LINE, "after loading")
 
-UNUSED_PINS = 0b11111000      # ui[7:4]: not used by the design (remove your zoom pin's bit)
 
 @cocotb.test(skip=GATE_LEVEL)
 async def test_unused_inputs(dut):

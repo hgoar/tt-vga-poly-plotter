@@ -1,7 +1,8 @@
+
 # SPDX-FileCopyrightText: © 2024 Tiny Tapeout
 # SPDX-License-Identifier: Apache-2.0
 #
-
+ 
 import os
 import struct
 import zlib
@@ -10,7 +11,7 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, ReadOnly, RisingEdge, FallingEdge
 GATE_LEVEL = os.environ.get("GATES") == "yes"
-
+ 
 # ---------------------------------------------------------------------------
 # Pins, colours and screen layout
 # ---------------------------------------------------------------------------
@@ -22,6 +23,8 @@ WHITE  = 0x77          # RGB 11 11 11: axes and ticks
 GREY   = 0x70          # RGB 01 01 01: grid
 GREEN  = 0x22          # RGB 00 11 00: the curve
  
+ZOOM_PIN     = 3              # zoom switch is on ui[3]
+ 
 LINE         = 800            # clocks per line
 FRAME        = LINE * 525     # clocks per frame
 H_SYNC_WIDTH = 96             # clocks of HSync per line
@@ -29,11 +32,11 @@ V_SYNC_WIDTH = 2              # lines of VSync per frame
 SCALE        = 32             # pixels per unit
 GRID         = 64             # grid line every 2 units
 TICK         = 32             # tick mark every unit
-
+ 
 # ---------------------------------------------------------------------------
 # Functions
 # ---------------------------------------------------------------------------
-
+ 
 async def reset(dut):
     """Start the 25 MHz clock and hold the chip in reset for 10 cycles, sets every input to 0"""
     cocotb.start_soon(Clock(dut.clk, 40, unit="ns").start())
@@ -43,11 +46,12 @@ async def reset(dut):
     dut.rst_n.value = 0
     await ClockCycles(dut.clk, 10)
     dut.rst_n.value = 1
-
-async def set_pins(dut, select, load, zoom= 0):
-    """Write ui_in: select on ui[1:0], load on ui[2], zoom on ui[ZOOM_PIN]."""
-    dut.ui_in.value = (zoom << 3) | (load << 2) | select
-
+ 
+def set_pins(dut, select, load, zoom=0):
+    """Write ui_in: select on ui[1:0], load on ui[2], zoom on ui[ZOOM_PIN].
+    Not async: it waits for nothing, so it must not need an await."""
+    dut.ui_in.value = (zoom << ZOOM_PIN) | (load << 2) | select
+ 
 async def load_coefficient(dut, select, value, zoom=0):
     """Load an 8-bit value into a register the way a microcontroller would:
     put it on uio, choose the register, press load, then release it."""
@@ -57,16 +61,17 @@ async def load_coefficient(dut, select, value, zoom=0):
     set_pins(dut, select, 1, zoom)             # press load
     await ClockCycles(dut.clk, 5)              # longer than the synchroniser needs
     set_pins(dut, select, 0, zoom)             # release
-    await ClockCycles(dut.clk, 5)               # let the store finish
-
-    
-async def fixed_point_5_3(x):
+    await ClockCycles(dut.clk, 5)              # let the store finish
+ 
+ 
+def fixed_point_5_3(x):
     """A real coefficient as the chip stores it: x * 8, a whole number from -128 to 127."""
     n = round(x * 8)
     assert n == x * 8, f"{x} is not a multiple of 0.125, so it can't be stored exactly"
     assert -128 <= n <= 127, f"{x} is out of range (-16 to +15.875)"
-    return n  
-         
+    return n
+ 
+ 
 async def read_uo_out(dut, clocks):
     """Read the uo_out bus for a number of clocks, returning a list of values (None where it is unknown)."""
     samples = []
@@ -76,10 +81,10 @@ async def read_uo_out(dut, clocks):
         value = dut.uo_out.value
         samples.append(int(value) if value.is_resolvable else None)
     return samples
-
+ 
 def find_frame_start(samples):
     """Index in samples of row 0, column 0 of the picture.
-
+ 
     Use straight after reset, with the default coefficients: the white y-axis's
     left pixel is column 319 on row 1, so row 1 starts 319 samples before it.
     """
@@ -87,22 +92,22 @@ def find_frame_start(samples):
     white = [i for i, c in enumerate(row1) if c == WHITE]
     assert len(white) == 2, f"couldn't find the y-axis on row 1: white at {white}"
     return white[0] - 319
-
+ 
 def colour_at(samples, start, col, row):
     """Colour bits of the pixel at column col, row row, or None if unknown or not recorded."""
     i = start + row * LINE + col
     if i < 0 or i >= len(samples) or samples[i] is None:
         return None
     return samples[i] & COLOUR
-
+ 
 def columns_with(samples, start, row, colour):
     """Every visible column (0-639) on `row` that is exactly `colour`."""
     return [x for x in range(640) if colour_at(samples, start, x, row) == colour]
-
+ 
 def curve_heights(A, B, C, scale=SCALE):
     """Height of the curve in pixels above the x-axis, for columns 0..640, as the chip works it out.
-
-    With a, b, c the stored values (q53) and p = column - 320, the chip keeps
+ 
+    With a, b, c the stored values (fixed_point_5_3) and p = column - 320, the chip keeps
     256 x the height in pixels, a whole number:
         at 32 px per unit:  256 * y = a*p^2 + 32*b*p + 1024*c
     then divides by 256 rounding down and clamps to 9 bits (-256 to 255).
@@ -116,22 +121,22 @@ def curve_heights(A, B, C, scale=SCALE):
         y = y256 >> 8                          # divide by 256, rounding down
         heights.append(max(-256, min(255, y)))
     return heights
-
-
+ 
+ 
 def exact_height(A, B, C, col, scale=SCALE):
     """The true height in pixels at column col, in floating point (no rounding, no clamping)."""
     X = (col - 320) / scale                      # col in units
     return scale * (A * X * X + B * X + C)
-
-
+ 
+ 
 def expected_green(heights, row):
     """Columns that should be green on a screen row: lit from this column's height
     to the next column's, so steep parts have no gaps."""
     level = 240 - row
     return [x for x in range(640)
             if min(heights[x], heights[x + 1]) <= level <= max(heights[x], heights[x + 1])]
-
-
+ 
+ 
 def expected_colour(col, row, heights, scale=SCALE):
     """The colour bits a visible pixel should have, in the chip's priority order:
     curve, then axes, then tick marks, then grid, then black."""
