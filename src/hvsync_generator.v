@@ -52,14 +52,15 @@ module hvsync_generator (
 
     // Pixel counter along the line.
     always @(posedge clk) begin
-        if (reset || line_end) hpos <= 10'd0;
-        else                   hpos <= hpos + 10'd1;
+        if (reset)         hpos <= 10'd640;   // H_VISIBLE
+        else if (line_end) hpos <= 10'd0;
+        else               hpos <= hpos + 10'd1;
     end
 
     // Line counter, which moves on at the end of every line.
     always @(posedge clk) begin
         if (reset) begin
-            vpos <= 10'd0;
+            vpos <= 10'd524;   // V_LAST
         end else if (line_end) begin
             if (frame_end) vpos <= 10'd0;
             else           vpos <= vpos + 10'd1;
