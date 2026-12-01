@@ -101,9 +101,9 @@ module tt_um_hgoar_vga_plotter (
     // and calculate using adders instead of the multiplier 
 
     // Restart calculating YO at the start of the front porch 
-    wire       setup_reset = (pix_x == 10'd641);
-    wire       setup_step  = (pix_x >= 10'd642) & (pix_x <= 10'd651);
-    wire [3:0] k           = 4'd11 - pix_x[3:0];   
+    wire       setup_reset = (pix_x == 10'd640);
+    wire       setup_step  = (pix_x >= 10'd641) & (pix_x <= 10'd650);
+    wire [3:0] k           = 4'd10 - pix_x[3:0];   
 
     reg signed [8:0] digit_y0, digit_c1;
     always @(*) begin
