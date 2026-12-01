@@ -92,6 +92,14 @@ module tt_um_hgoar_vga_plotter (
         .coeff_b(coeff_b),
         .coeff_c(coeff_c)
     ); 
+
+    // Zoom pin ui[3]: 0 = 32 pixels per unit, 1 = 16 pixels per unit (zoomed out).
+    // It comes from outside the chip, so it is synchronised with two flip-flops.
+    reg zoom_sync_0, zoom_out;
+    always @(posedge clk) begin
+        zoom_sync_0 <= ui_in[3];
+        zoom_out    <= zoom_sync_0;
+    end
  
     // ========================================================================
     // 4. THE CURVE
@@ -100,42 +108,44 @@ module tt_um_hgoar_vga_plotter (
     // Calculate Y0 and col_1 in the interval between one frame and the next
     // and calculate using adders instead of the multiplier 
 
-    // Restart calculating YO at the start of the front porch 
+    // Restart at the start of the front porch, then ten setup steps
     wire       setup_reset = (pix_x == 10'd640);
     wire       setup_step  = (pix_x >= 10'd641) & (pix_x <= 10'd650);
-    wire [3:0] k           = 4'd10 - pix_x[3:0];   
+    wire [3:0] k           = 4'd10 - pix_x[3:0];   // 641 -> 9 ... 650 -> 0
 
-    reg signed [8:0] digit_y0, digit_c1;
+    wire signed [9:0] a_z = {{2{coeff_a[7]}}, coeff_a} <<< zoom_out;                // a'
+    wire signed [9:0] b_z = {{2{coeff_b[7]}}, coeff_b};
+    wire signed [9:0] c_z = {{2{coeff_c[7]}}, coeff_c} <<< ~zoom_out;               // c''
+
+    reg signed [9:0] digit_y0, digit_c1;
     always @(*) begin
         case (k)
-            4'd6, 4'd5, 4'd2: digit_y0 = {coeff_a[7], coeff_a};
-            4'd3, 4'd1:       digit_y0 = -{coeff_b[7], coeff_b};
-            4'd0:             digit_y0 = {coeff_c[7], coeff_c};
-            default:          digit_y0 = 9'sd0;
+            4'd7, 4'd6, 4'd3: digit_y0 = a_z;
+            4'd4, 4'd2:       digit_y0 = -b_z;
+            4'd0:             digit_y0 = c_z;
+            default:          digit_y0 = 10'sd0;
         endcase
         case (k)
-            4'd9, 4'd7:       digit_c1 = -{coeff_a[7], coeff_a};
-            4'd5:             digit_c1 = {coeff_b[7], coeff_b};
-            4'd0:             digit_c1 = {coeff_a[7], coeff_a};
-            default:          digit_c1 = 9'sd0;
+            4'd9, 4'd7:       digit_c1 = -a_z;
+            4'd5:             digit_c1 = b_z;
+            4'd0:             digit_c1 = a_z;
+            default:          digit_c1 = 10'sd0;
         endcase
     end
-    wire signed [17:0] col_2 = {{9{coeff_a[7]}}, coeff_a, 1'b0};   // 2a
+    wire signed [18:0] col_2 = {{9{a_z[9]}}, a_z} <<< 1;   // 2a'
 
-    reg signed [24:0] y_calc;
-    reg signed [17:0] y_difference;
+    reg signed [25:0] y_calc;
+    reg signed [18:0] y_difference;
 
     // One shared adder per register: normal drawing or a setup step
-    wire signed [24:0] add_a  = setup_step ? (y_calc <<< 1) : y_calc;
-    wire signed [24:0] add_b  = setup_step ? {{6{digit_y0[8]}}, digit_y0, 10'd0}: {{7{y_difference[17]}}, y_difference};
+    wire signed [25:0] add_a  = setup_step ? (y_calc <<< 1) : y_calc;
+    wire signed [25:0] add_b  = setup_step ? {{7{digit_y0[9]}}, digit_y0, 9'd0}       // digit x 512
+                                           : {{7{y_difference[18]}}, y_difference};
+    wire signed [25:0] y_next = add_a + add_b;
 
-
-    wire signed [24:0] y_next = add_a + add_b;
-   
-
-    wire signed [17:0] dif_a  = setup_step ? (y_difference <<< 1) : y_difference;
-    wire signed [17:0] dif_b  = setup_step ? {{9{digit_c1[8]}}, digit_c1} : col_2;
-    wire signed [17:0] dif_n  = dif_a + dif_b;
+    wire signed [18:0] dif_a  = setup_step ? (y_difference <<< 1) : y_difference;
+    wire signed [18:0] dif_b  = setup_step ? {{9{digit_c1[9]}}, digit_c1} : col_2;
+    wire signed [18:0] dif_n  = dif_a + dif_b;
 
     // Multiplying by fixed numbers
     // y = 3x^2 - 5x + 2
@@ -147,8 +157,8 @@ module tt_um_hgoar_vga_plotter (
 
     always @(posedge clk) begin
         if (~rst_n | setup_reset) begin
-            y_calc       <= 25'sd0;
-            y_difference <= 18'sd0;
+            y_calc       <= 26'sd0;
+            y_difference <= 19'sd0;
         end else if (setup_step | (pix_x < 10'd640)) begin
             y_calc       <= y_next;
             y_difference <= dif_n;
@@ -157,15 +167,15 @@ module tt_um_hgoar_vga_plotter (
     end
 
     // Back to pixels: divide by 256 to convert to fixed point binary number aka real value 
-    wire signed [24:0] y_calc_px = y_calc >>> 8;
-    wire signed [24:0] y_next_px = y_next >>> 8;
+    wire signed [25:0] y_calc_px = y_calc >>> 8;
+    wire signed [25:0] y_next_px = y_next >>> 8;
 
 
-    wire y_fits    = (y_calc_px[24:8] == {17{y_calc_px[24]}});
-    wire next_fits = (y_next_px[24:8] == {17{y_next_px[24]}});
+    wire y_fits    = (y_calc_px[25:8] == {18{y_calc_px[25]}});
+    wire next_fits = (y_next_px[25:8] == {18{y_next_px[25]}});
 
-    wire signed [8:0] y_calc_vis = y_fits    ? y_calc_px[8:0] : (y_calc_px[24] ? -9'sd256 : 9'sd255);
-    wire signed [8:0] y_next_vis = next_fits ? y_next_px[8:0] : (y_next_px[24] ? -9'sd256 : 9'sd255);
+    wire signed [8:0] y_calc_vis = y_fits    ? y_calc_px[8:0] : (y_calc_px[25] ? -9'sd256 : 9'sd255);
+    wire signed [8:0] y_next_vis = next_fits ? y_next_px[8:0] : (y_next_px[25] ? -9'sd256 : 9'sd255);
 
     // y = 240 - pix_y (center pix_y at y = 0) 
     // This pixel's height above the x-axis (-239 to +240): fits in 9 bits signed
@@ -180,8 +190,6 @@ module tt_um_hgoar_vga_plotter (
     
     // light all pixels between this y value and the next 
     wire in_curve = (y_value >= y_low) & (y_value <= y_high); 
-
-    
  
     // ========================================================================
     // 5. DRAWING
