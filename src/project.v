@@ -130,7 +130,8 @@ module tt_um_hgoar_vga_plotter (
     wire signed [24:0] add_b  = setup_step ? {{6{digit_y0[8]}}, digit_y0, 10'd0}: {{7{y_difference[17]}}, y_difference};
 
 
-    wire signed [24:0] y_next = add_a + add_b;
+    wire signed [24:0] y_step = add_a + add_b;
+    wire signed [24:0] y_next = y_calc + {{7{y_difference[17]}}, y_difference};
 
     wire signed [17:0] dif_a  = setup_step ? (y_difference <<< 1) : y_difference;
     wire signed [17:0] dif_b  = setup_step ? {{9{digit_c1[8]}}, digit_c1} : col_2;
@@ -149,7 +150,7 @@ module tt_um_hgoar_vga_plotter (
             y_calc       <= 25'sd0;
             y_difference <= 18'sd0;
         end else if (setup_step | (pix_x < 10'd640)) begin
-            y_calc       <= y_next;
+            y_calc       <= y_step;
             y_difference <= dif_n;
         end
         // hold Y0 and col_1 ready for column 0
