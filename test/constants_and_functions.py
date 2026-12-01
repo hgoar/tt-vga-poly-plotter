@@ -3,7 +3,6 @@
 #
 
 import os
-from pickle import FRAME
 import struct
 import zlib
  
@@ -45,6 +44,29 @@ async def reset(dut):
     await ClockCycles(dut.clk, 10)
     dut.rst_n.value = 1
 
+async def set_pins(dut, select, load, zoom= 0):
+    """Write ui_in: select on ui[1:0], load on ui[2], zoom on ui[ZOOM_PIN]."""
+    dut.ui_in.value = (zoom << 3) | (load << 2) | select
+
+async def load_coefficient(dut, select, value, zoom=0):
+    """Load an 8-bit value into a register the way a microcontroller would:
+    put it on uio, choose the register, press load, then release it."""
+    dut.uio_in.value = value & 0xFF            # all 8 bits at once
+    set_pins(dut, select, 0, zoom)             # choose the register, load not pressed
+    await ClockCycles(dut.clk, 3)              # value and select settle first
+    set_pins(dut, select, 1, zoom)             # press load
+    await ClockCycles(dut.clk, 5)              # longer than the synchroniser needs
+    set_pins(dut, select, 0, zoom)             # release
+    await ClockCycles(dut.clk, 5)               # let the store finish
+
+    
+async def fixed_point_5_3(x):
+    """A real coefficient as the chip stores it: x * 8, a whole number from -128 to 127."""
+    n = round(x * 8)
+    assert n == x * 8, f"{x} is not a multiple of 0.125, so it can't be stored exactly"
+    assert -128 <= n <= 127, f"{x} is out of range (-16 to +15.875)"
+    return n  
+         
 async def read_uo_out(dut, clocks):
     """Read the uo_out bus for a number of clocks, returning a list of values (None where it is unknown)."""
     samples = []
@@ -65,3 +87,68 @@ def find_frame_start(samples):
     white = [i for i, c in enumerate(row1) if c == WHITE]
     assert len(white) == 2, f"couldn't find the y-axis on row 1: white at {white}"
     return white[0] - 319
+
+def colour_at(samples, start, col, row):
+    """Colour bits of the pixel at column col, row row, or None if unknown or not recorded."""
+    i = start + row * LINE + col
+    if i < 0 or i >= len(samples) or samples[i] is None:
+        return None
+    return samples[i] & COLOUR
+
+def columns_with(samples, start, row, colour):
+    """Every visible column (0-639) on `row` that is exactly `colour`."""
+    return [x for x in range(640) if colour_at(samples, start, x, row) == colour]
+
+def curve_heights(A, B, C, scale=SCALE):
+    """Height of the curve in pixels above the x-axis, for columns 0..640, as the chip works it out.
+
+    With a, b, c the stored values (q53) and p = column - 320, the chip keeps
+    256 x the height in pixels, a whole number:
+        at 32 px per unit:  256 * y = a*p^2 + 32*b*p + 1024*c
+    then divides by 256 rounding down and clamps to 9 bits (-256 to 255).
+    Column 640 is included because each column is joined to the next one.
+    """
+    a, b, c = fixed_point_5_3(A), fixed_point_5_3(B), fixed_point_5_3(C)
+    heights = []
+    for x in range(641):
+        p = x - 320
+        y256 = (32 * a * p * p) // scale + 32 * b * p + 32 * scale * c
+        y = y256 >> 8                          # divide by 256, rounding down
+        heights.append(max(-256, min(255, y)))
+    return heights
+
+
+def exact_height(A, B, C, col, scale=SCALE):
+    """The true height in pixels at column col, in floating point (no rounding, no clamping)."""
+    X = (col - 320) / scale                      # col in units
+    return scale * (A * X * X + B * X + C)
+
+
+def expected_green(heights, row):
+    """Columns that should be green on a screen row: lit from this column's height
+    to the next column's, so steep parts have no gaps."""
+    level = 240 - row
+    return [x for x in range(640)
+            if min(heights[x], heights[x + 1]) <= level <= max(heights[x], heights[x + 1])]
+
+
+def expected_colour(col, row, heights, scale=SCALE):
+    """The colour bits a visible pixel should have, in the chip's priority order:
+    curve, then axes, then tick marks, then grid, then black."""
+    wx = col - 320                               # pixels right of the y-axis
+    wy = 240 - row                             # pixels above the x-axis
+    if min(heights[col], heights[col + 1]) <= wy <= max(heights[col], heights[col + 1]):
+        return GREEN
+    if wx in (-1, 0) or wy in (0, 1):          # axes: 2 pixels thick
+        return WHITE
+    near_x_axis = -3 <= wy <= 5
+    near_y_axis = -5 <= wx <= 3
+    if (near_x_axis and wx % scale == 0) or (near_y_axis and wy % scale == 0):
+        return WHITE                           # tick marks every unit
+    if wx % (2 * scale) == 0 or wy % (2 * scale) == 0:
+        return GREY                            # grid every 2 units
+    return 0
+
+
+
+
