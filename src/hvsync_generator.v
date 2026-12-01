@@ -73,7 +73,7 @@ module hvsync_generator (
             hsync <= 1'b1;
             vsync <= 1'b1;
         end else begin
-            hsync <= ~(hpos >= H_SYNC_START && hpos <= H_SYNC_END);
+            hsync <= ~(hpos >= H_SYNC_START - 1 && hpos <= H_SYNC_END - 1);
             vsync <= ~(vpos >= V_SYNC_START && vpos <= V_SYNC_END);
         end
     end
