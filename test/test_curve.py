@@ -23,7 +23,7 @@ async def check_frame(dut, A, B, C, zoom=0):
     scale = 16 if zoom else SCALE
     await load_curve(dut, A, B, C, zoom)
     samples, start = await capture_frame(dut)
-     save_frame_png(f"output/A{A}_B{B}_C{C}_zoom{zoom}.png", samples, start)
+    save_frame_png(f"output/A{A}_B{B}_C{C}_zoom{zoom}.png", samples, start)
     heights = curve_heights(A, B, C, scale)
     wrong = frame_mismatches(samples, start, heights, scale)
     assert not wrong, (f"A={A} B={B} C={C} zoom={zoom}: {len(wrong)} wrong pixels, "
