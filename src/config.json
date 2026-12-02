@@ -15,7 +15,11 @@
   "//": "Users have reported that values up to 80 worked well for them.",
   "PL_TARGET_DENSITY_PCT": 60,
 
-  "RSZ_CORNERS": ["nom_ss_100C_1v60", "min_ss_100C_1v60", "max_ss_100C_1v60"],
+  "RSZ_CORNERS": [
+  "nom_ss_100C_1v60", "min_ss_100C_1v60", "max_ss_100C_1v60",
+  "nom_tt_025C_1v80", "min_tt_025C_1v80", "max_tt_025C_1v80",
+  "nom_ff_n40C_1v95", "min_ff_n40C_1v95", "max_ff_n40C_1v95"
+  ],
 
   "DESIGN_REPAIR_MAX_SLEW_PCT": 40,
   "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 20,
