@@ -48,3 +48,4 @@ date,commit,commit message,logic cells,std cells,tap cells,utilisation %,setup s
 2026-12-02,23789cf,Update tb_hvsync.v for syncs aligned with the counters and add test_running.py,1089,1314,225,69.87,11.129,0.109,11.129,0.6451,0,0,0,0,23735
 2026-12-02,0cdfc6e,Merge pull request #3 from hgoar/clean_Build-,1089,1314,225,69.87,11.129,0.109,11.129,0.6451,0,0,0,0,23735
 2026-12-02,2e36302,"""DESIGN_REPAIR_MAX_SLEW_PCT"": 40",1103,1328,225,70.28,11.025,0.105,11.025,0.6464,0,0,0,0,23801
+2026-12-02,de2e9e1,"""GRT_DESIGN_REPAIR_MAX_SLEW_PCT"": 20,",1103,1328,225,70.28,11.025,0.105,11.025,0.6464,0,0,0,0,23801
