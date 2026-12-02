@@ -98,12 +98,14 @@ module tb_hvsync;
                 end else if (vpos !== prev_vpos)
                     e_vcount = e_vcount + 1;
 
-                // The syncs follow the counters, one clock later (they are registered)
-                if (hsync !== ~(prev_hpos >= H_SYNC_START && prev_hpos < H_SYNC_START + H_SYNC))
-                    e_hsync = e_hsync + 1;
-                if (vsync !== ~(prev_vpos >= V_SYNC_START && prev_vpos < V_SYNC_START + V_SYNC))
-                    e_vsync = e_vsync + 1;
             end
+
+            // The syncs line up exactly with the counters: they are registered, but
+            // worked out one step early, so they change together with hpos and vpos
+            if (hsync !== ~(hpos >= H_SYNC_START && hpos < H_SYNC_START + H_SYNC))
+                e_hsync = e_hsync + 1;
+            if (vsync !== ~(vpos >= V_SYNC_START && vpos < V_SYNC_START + V_SYNC))
+                e_vsync = e_vsync + 1;
 
             // display_on covers exactly the visible picture
             if (display_on !== (hpos < H_VISIBLE && vpos < V_VISIBLE))
@@ -170,8 +172,8 @@ module tb_hvsync;
         report(e_vrange,  "vpos never above 524");
         report(e_hcount,  "hpos counts by 1 and wraps at 799");
         report(e_vcount,  "vpos moves on only at line end, wraps at 524");
-        report(e_hsync,   "HSync low for hpos 656-751, 1 clock later");
-        report(e_vsync,   "VSync low for vpos 490-491, 1 clock later");
+        report(e_hsync,   "HSync low for exactly hpos 656-751");
+        report(e_vsync,   "VSync low for exactly vpos 490-491");
         report(e_display, "display_on exactly for 640 x 480");
         report(e_hperiod, "HSync every 800 clocks");
         report(e_hwidth,  "HSync 96 clocks long");
