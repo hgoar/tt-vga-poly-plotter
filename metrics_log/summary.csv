@@ -53,3 +53,4 @@ date,commit,commit message,logic cells,std cells,tap cells,utilisation %,setup s
 2026-12-02,c67112b,Add tt and ff corners to RSZ_CORNERS so hold repair runs at ff alongside ss slew repair,1107,1332,225,70.01,11.057,0.105,11.057,0.646,0,0,0,0,23868
 2026-12-02,9f12d5f,Set MAX_FANOUT_CONSTRAINT to 8 (default 10) to reduce load per repair buffer,1124,1349,225,71.4,11.255,0.106,11.255,0.6528,0,0,0,0,24431
 2026-12-02,749b178,set MAX_FANOUT_CONSTRAINT to 6,1204,1429,225,79.87,8.805,0.111,8.805,0.8549,0,0,0,0,29089
+2026-12-02,73a4f42,Test: slew margins back to default MAX_FANOUT_CONSTRAINT:6,1200,1425,225,79.73,8.077,0.114,8.077,0.8671,0,0,0,0,30852
