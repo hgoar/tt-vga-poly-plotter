@@ -25,7 +25,8 @@ async def test_axes_and_grid(dut):
 
     # A few named checks, so a failure points at the cause
     assert columns_with(samples, start, 1, WHITE) == [319, 320], "y-axis not at columns 319-320"
-    assert columns_with(samples, start, 1, GREY) == list(range(0, 640, GRID)), "vertical grid lines not every 64"
+    assert columns_with(samples, start, 1, GREY) == [x for x in range(0, 640, GRID) if x != 320], "vertical grid lines not every 64 (column 320 is the y-axis, so it is white)"
+
 
 @cocotb.test()
 async def test_ticks(dut):
