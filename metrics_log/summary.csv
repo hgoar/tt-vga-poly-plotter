@@ -45,3 +45,4 @@ date,commit,commit message,logic cells,std cells,tap cells,utilisation %,setup s
 2026-12-02,cd9a6e5,Added test_curve.py and updated Makefile,1089,1314,225,69.87,11.129,0.109,11.129,0.6451,0,0,0,0,23735
 2026-12-02,d9bf7c1,fixed indentation error in test_curve.py,1089,1314,225,69.87,11.129,0.109,11.129,0.6451,0,0,0,0,23735
 2026-12-02,4b13bf2,Add test_zoom.py,1089,1314,225,69.87,11.129,0.109,11.129,0.6451,0,0,0,0,23735
+2026-12-02,23789cf,Update tb_hvsync.v for syncs aligned with the counters and add test_running.py,1089,1314,225,69.87,11.129,0.109,11.129,0.6451,0,0,0,0,23735
