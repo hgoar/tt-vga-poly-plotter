@@ -1,23 +1,35 @@
+
 /*
- * VGA polynomial plotter: step 2, draw a curve.
+ * VGA polynomial plotter
  *
- * Draws a grey grid, white axes through the middle of the screen and tick marks
- * along the axes. In this version each pixel corresponds to an (x,y) position 
- * with a 1:1 ratio. These green points where pix_x = x and pix_y = y are then 
- * joined up to create the 'curve' 
- *   1. SETTINGS   Colours, axis position and grid spacing.
+ * Draws the curve y = A*x^2 + B*x + C on a 640 x 480 VGA screen, over a grey
+ * grid with white axes through the centre and tick marks along the axes.
+ *
+ * Scale: 32 pixels per unit, so the screen shows x from -10 to +10 and
+ * y from -7.5 to +7.5. Zoomed out (ui[3] = 1): 16 pixels per unit, x from
+ * -20 to +20. Grid lines are every 2 units and tick marks every 1 unit at
+ * either scale (64 and 32 pixels, or 32 and 16 when zoomed out).
+ *
+ * The coefficients are in Q5.3 fixed point (8 bits: the real value x 8), so
+ * they can range from -16 to +15.875 in steps of 0.125. For now they are fixed
+ * at A = 3, B = -5, C = 2.
+ *
+ * The curve is calculated by forward differencing (a difference engine): one
+ * column per clock, using two adders instead of multipliers. Each column is
+ * joined to the next by lighting every pixel between their heights, so steep
+ * parts of the curve have no gaps.
+ *
+ *   1. SETTINGS   Colours, axis position and the coefficients.
  *   2. WIRING     The pins and the sync generator.
- *   3. INTERACTIONS Lets the user change the zoom and pan to view the curve 
- *   4. THE CURVE  Difference engine + joined curve 
+ *   3. INPUTS     User input coefficients 
+ *   4. THE CURVE  Difference engine and joined curve.
  *   5. DRAWING    The colour of every pixel, from where it is.
- 
- * Copyright (c) 2024 Your Name
+ *
+ * Copyright (c) 2024 Hermione Goar
  * SPDX-License-Identifier: Apache-2.0
  */
-
+ 
 `default_nettype none
-
-
  
 module tt_um_hgoar_vga_plotter (
     input  wire [7:0] ui_in,
@@ -29,6 +41,7 @@ module tt_um_hgoar_vga_plotter (
     input  wire       clk,
     input  wire       rst_n
 );
+ 
  
     // ========================================================================
     // 1. SETTINGS
@@ -51,7 +64,7 @@ module tt_um_hgoar_vga_plotter (
     wire       hsync, vsync, video_active;
     wire [9:0] pix_x;   // 0 to 639 across
     wire [9:0] pix_y;   // 0 to 479 down
-
+ 
  
     hvsync_generator hvsync_gen (
         .clk(clk),
@@ -62,111 +75,115 @@ module tt_um_hgoar_vga_plotter (
         .hpos(pix_x),
         .vpos(pix_y)
     );
-
+ 
     // ========================================================================
-    // 3. INTERACTIONS
+    // 5. INPUTS
     // ========================================================================
-
-    // The user controls in controls.v 
-    wire [1:0]         zoom;
-    wire signed [11:0] pan_x;
-    wire signed [11:0] pan_y;
-    wire               zoom_changed; 
-
-     user_controls controls_inst (
-        .clk(clk),
-        .rst_n(rst_n),
-        .vsync(vsync),
-        .contrl(ui_in[5:0]),
-        .zoom(zoom),
-        .pan_x(pan_x),
-        .pan_y(pan_y),
-        .zoom_changed(zoom_changed)
-    );
-
-    // Coefficients sent over UART (115200 8N1) on ui[7]
-    wire signed [7:0] a_coeff, b_coeff, c_coeff;
-
+ 
+    wire signed [7:0] coeff_a; 
+    wire signed [7:0] coeff_b;
+    wire signed [7:0] coeff_c;  
+ 
     coefficients coeff_inst (
-        .clk(clk),
+        .clk(clk), 
         .rst_n(rst_n),
-        .rx(ui_in[7]),
-        .a_coeff(a_coeff),
-        .b_coeff(b_coeff),
-        .c_coeff(c_coeff)
-    );
+        .value(uio_in),
+        .select(ui_in[1:0]), 
+        .load(ui_in[2]),
+        .coeff_a(coeff_a),
+        .coeff_b(coeff_b),
+        .coeff_c(coeff_c)
+    ); 
+ 
+    // Zoom pin ui[3]: 0 = 32 pixels per unit, 1 = 16 pixels per unit (zoomed out).
+    // It comes from outside the chip, so it is synchronised with two flip-flops.
+    reg zoom_sync_0, zoom_out;
+    always @(posedge clk) begin
+        zoom_sync_0 <= ui_in[3];
+        zoom_out    <= zoom_sync_0;
+    end
  
     // ========================================================================
     // 4. THE CURVE
     // ========================================================================
-    
-    // At the current scale of 1 unit per pixel. 
-    // Coefficients: A, B and C arrive from coefficients.v in 5.3 fixed point,
-    // which means each one is stored as (real value x 8), for example A = 2.5 is
-    // stored as 20. Because every coefficient is x8, every value worked out
-    // below (Y0, col_1, col_2, y_calc) is also 8 times the real y value. The
-    // divide by 8 happens once, at the end, with a shift right by 3.
-    wire signed [25:0] A_coefficient = {{18{a_coeff[7]}}, a_coeff};   
-    wire signed [25:0] B_coefficient = {{18{b_coeff[7]}}, b_coeff};  
-    wire signed [25:0] C_coefficient = {{18{c_coeff[7]}}, c_coeff}; 
-
-    
-    wire signed [25:0] Y0    = (A_coefficient * 26'sd102400) + (B_coefficient * -26'sd320) + C_coefficient;
-    
-     
-    
-   
-
+ 
+    // Calculate Y0 and col_1 in the interval between one frame and the next
+    // and calculate using adders instead of the multiplier 
+ 
+    // Restart at the start of the front porch, then ten setup steps
+    wire       setup_reset = (pix_x == 10'd640);
+    wire       setup_step  = (pix_x >= 10'd641) & (pix_x <= 10'd650);
+    wire [3:0] k           = 4'd10 - pix_x[3:0];   // 641 -> 9 ... 650 -> 0
+ 
+    wire signed [9:0] a_z = {{2{coeff_a[7]}}, coeff_a} <<< zoom_out;                // a'
+    wire signed [9:0] b_z = {{2{coeff_b[7]}}, coeff_b};
+    wire signed [9:0] c_z = {{2{coeff_c[7]}}, coeff_c} <<< ~zoom_out;               // c''
+ 
+    reg signed [9:0] digit_y0, digit_c1;
+    always @(*) begin
+        case (k)
+            4'd7, 4'd6, 4'd3: digit_y0 = a_z;
+            4'd4, 4'd2:       digit_y0 = -b_z;
+            4'd0:             digit_y0 = c_z;
+            default:          digit_y0 = 10'sd0;
+        endcase
+        case (k)
+            4'd9, 4'd7:       digit_c1 = -a_z;
+            4'd5:             digit_c1 = b_z;
+            4'd0:             digit_c1 = a_z;
+            default:          digit_c1 = 10'sd0;
+        endcase
+    end
+    wire signed [18:0] col_2 = {{9{a_z[9]}}, a_z} <<< 1;   // 2a'
+ 
+    reg signed [25:0] y_calc;
+    reg signed [18:0] y_difference;
+ 
+    // One shared adder per register: normal drawing or a setup step
+    wire signed [25:0] add_a  = setup_step ? (y_calc <<< 1) : y_calc;
+    wire signed [25:0] add_b  = setup_step ? {{7{digit_y0[9]}}, digit_y0, 9'd0}       // digit x 512
+                                           : {{7{y_difference[18]}}, y_difference};
+    wire signed [25:0] y_next = add_a + add_b;
+ 
+    wire signed [18:0] dif_a  = setup_step ? (y_difference <<< 1) : y_difference;
+    wire signed [18:0] dif_b  = setup_step ? {{9{digit_c1[9]}}, digit_c1} : col_2;
+    wire signed [18:0] dif_n  = dif_a + dif_b;
+ 
+    // Multiplying by fixed numbers
     // y = 3x^2 - 5x + 2
     //  x     y     col_1   col_2
     //  1     0       4       6
     //  2     4      10       6
     //  3    14      16       6
     //  4    30      22       6
-
-    // First value of col_1 = y(-319h) - y(-320h)
-    wire signed [25:0] col_1 = (A_coefficient * -26'sd639) + B_coefficient;
-    // For a quadratic, col_2 is always 2*A*h^2
-    wire signed [25:0] col_2 = A_coefficient * 26'sd2;  
-
-    // current y value
-    reg signed [25:0] y_calc; 
-    // col_1 + col_2 
-    reg signed [25:0] y_difference; 
-
-    // 1 pix_x change per clock 
+ 
     always @(posedge clk) begin
-        if (~rst_n |(pix_x == 10'd799)) begin   // end of a line: back to the left edge
-            // y = y0 when x = -320
-            y_calc <= Y0;
-            // Y1 
-            y_difference   <= col_1;
-        end else begin                           // every other clock: one column right
-            // Yx = Yx-1 + col_1
-            y_calc <= y_calc + y_difference;
-            // col_1 = col_1 + col_2 
-            y_difference   <= y_difference + col_2;
+        if (~rst_n | setup_reset) begin
+            y_calc       <= 26'sd0;
+            y_difference <= 19'sd0;
+        end else if (setup_step | (pix_x < 10'd640)) begin
+            y_calc       <= y_next;
+            y_difference <= dif_n;
         end
+        // hold Y0 and col_1 ready for column 0
     end
-    
-    wire signed [25:0] y_next = y_calc + y_difference;
-
-    // Back to pixels: divide by 8 to convert to fixed point binary number aka real value 
-    wire signed [25:0] y_calc_px = y_calc >>> 3;
-    wire signed [25:0] y_next_px = y_next >>> 3;
-
-
+ 
+    // Back to pixels: divide by 256 to convert to fixed point binary number aka real value 
+    wire signed [25:0] y_calc_px = y_calc >>> 8;
+    wire signed [25:0] y_next_px = y_next >>> 8;
+ 
+ 
     wire y_fits    = (y_calc_px[25:8] == {18{y_calc_px[25]}});
     wire next_fits = (y_next_px[25:8] == {18{y_next_px[25]}});
-
+ 
     wire signed [8:0] y_calc_vis = y_fits    ? y_calc_px[8:0] : (y_calc_px[25] ? -9'sd256 : 9'sd255);
     wire signed [8:0] y_next_vis = next_fits ? y_next_px[8:0] : (y_next_px[25] ? -9'sd256 : 9'sd255);
-
+ 
     // y = 240 - pix_y (center pix_y at y = 0) 
     // This pixel's height above the x-axis (-239 to +240): fits in 9 bits signed
     wire signed [8:0] y_value = 9'sd240 - $signed(pix_y[8:0]);
-
-
+ 
+ 
     // Join this columns y to the next colums y by lighting every pixel in between 
     // y_low = the lowest y value between this columns y and the next columns y 
     wire signed [8:0] y_low = (y_calc_vis < y_next_vis)? y_calc_vis : y_next_vis;
@@ -175,28 +192,31 @@ module tt_um_hgoar_vga_plotter (
     
     // light all pixels between this y value and the next 
     wire in_curve = (y_value >= y_low) & (y_value <= y_high); 
-
-    
  
     // ========================================================================
-    // 4. DRAWING
+    // 5. DRAWING
     //    One question for each thing on screen: is this pixel on it?
     // ========================================================================
  
     // Axes: 2 pixels thick, crossing at the origin
     wire on_y_axis = (pix_x == 10'd319)|(pix_x == 10'd320);
     wire on_x_axis = (pix_y == 10'd239)|(pix_y == 10'd240);
-
  
-
+ 
+ 
+    // Grid lines every 2 units: 64 pixels, or 32 when zoomed out.
+    // grid_y = pix_y + 16 puts a line on row 240 (the x-axis) at every spacing,
+    // because 240 is a multiple of 16, 32 and 64; column 320 is too.
     wire [9:0] grid_y  = pix_y + 10'd16;
-    wire on_grid       = (pix_x[5:0] == 6'd0) | (grid_y[5:0] == 6'd0);
+    wire on_grid = zoom_out ? ((pix_x[4:0] == 5'd0) | (grid_y[4:0] == 5'd0))
+                            : ((pix_x[5:0] == 6'd0) | (grid_y[5:0] == 6'd0));
  
-    // Tick marks every 16 pixels, 4 pixels either side of each axis
+    // Tick marks every unit: 32 pixels, or 16 when zoomed out, 4 pixels either side of each axis
     wire near_x_axis = (pix_y >= ORIGIN_Y - 10'd5) & (pix_y < ORIGIN_Y + 10'd4);
     wire near_y_axis = (pix_x >= ORIGIN_X - 10'd5) & (pix_x < ORIGIN_X + 10'd4);
-    wire on_tick     = (near_x_axis & (pix_x[3:0] == 4'd0)) |
-                       (near_y_axis & (grid_y[3:0] == 4'd0));
+    wire tick_x      = zoom_out ? (pix_x[3:0]  == 4'd0) : (pix_x[4:0]  == 5'd0);
+    wire tick_y      = zoom_out ? (grid_y[3:0] == 4'd0) : (grid_y[4:0] == 5'd0);
+    wire on_tick     = (near_x_axis & tick_x) | (near_y_axis & tick_y);
  
     // The first line that matches wins, so higher lines are drawn on top
     reg [5:0] colour;
@@ -223,6 +243,6 @@ module tt_um_hgoar_vga_plotter (
     assign uio_out = 8'h00;
     assign uio_oe  = 8'h00;
  
-    wire _unused_ok = &{ena, uio_in, ui_in[6], grid_y[9:6], zoom, pan_x, pan_y, zoom_changed, 1'b0};
+    wire _unused_ok = &{ena, ui_in[7:3], grid_y[9:6], 1'b0};
  
 endmodule

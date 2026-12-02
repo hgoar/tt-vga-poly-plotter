@@ -52,28 +52,33 @@ module hvsync_generator (
 
     // Pixel counter along the line.
     always @(posedge clk) begin
-        if (reset || line_end) hpos <= 10'd0;
-        else                   hpos <= hpos + 10'd1;
+        if (reset)         hpos <= 10'd640;   // H_VISIBLE
+        else if (line_end) hpos <= 10'd0;
+        else               hpos <= hpos + 10'd1;
     end
 
     // Line counter, which moves on at the end of every line.
     always @(posedge clk) begin
         if (reset) begin
-            vpos <= 10'd0;
+            vpos <= 10'd524;   // V_LAST
         end else if (line_end) begin
             if (frame_end) vpos <= 10'd0;
             else           vpos <= vpos + 10'd1;
         end
     end
 
-    // Sync pulses. Low while the counters are inside the sync window.
+    // Sync pulses, low inside the sync window. They are registered, so each is
+    // compared one step early: hsync one clock before, vsync at the end of the
+    // line before, so the pulses line up exactly with hpos and vpos.
     always @(posedge clk) begin
         if (reset) begin
             hsync <= 1'b1;
             vsync <= 1'b1;
         end else begin
-            hsync <= ~(hpos >= H_SYNC_START && hpos <= H_SYNC_END);
-            vsync <= ~(vpos >= V_SYNC_START && vpos <= V_SYNC_END);
+            hsync <= ~(hpos >= H_SYNC_START - 1 && hpos <= H_SYNC_END - 1);
+            if (line_end) begin
+                vsync <= ~(vpos >= V_SYNC_START - 1 && vpos <= V_SYNC_END -1);
+            end 
         end
     end
 
