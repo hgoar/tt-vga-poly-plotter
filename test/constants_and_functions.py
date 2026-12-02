@@ -154,6 +154,32 @@ def expected_colour(col, row, heights, scale=SCALE):
         return GREY                            # grid every 2 units
     return 0
 
+async def capture_frame(dut):
+    """Record the next whole picture, starting from the end of the next VSync pulse.
+    Returns (samples, start), with start = the index of row 0, column 0.
+    VSync ends at row 492 (plus the sync delay); the picture starts 33 lines later."""
+    samples = await read_uo_out(dut, FRAME + LINE)
+    vs = [None if v is None else bool(v & VSYNC) for v in samples]
+    rise = next(i for i in range(1, len(vs)) if vs[i - 1] is False and vs[i] is True)
+    start = rise + 33 * LINE
+    need = start + 480 * LINE - len(samples)
+    if need > 0:
+        samples += await read_uo_out(dut, need)
+    return samples, start
+
+
+def frame_mismatches(samples, start, heights, scale=SCALE):
+    """Every visible pixel whose colour is not what expected_colour says:
+    a list of (column, row, got, want)."""
+    wrong = []
+    for row in range(480):
+        for col in range(640):
+            want = expected_colour(col, row, heights, scale)
+            got = colour_at(samples, start, col, row)
+            if got != want:
+                wrong.append((col, row, got, want))
+    return wrong
+
 
 
 
