@@ -180,6 +180,33 @@ def frame_mismatches(samples, start, heights, scale=SCALE):
                 wrong.append((col, row, got, want))
     return wrong
 
+def save_frame_png(path, samples, start):
+    """Save the visible picture (640 x 480) as a PNG, exactly as the chip drew it."""
+    def level(two_bits):                    # 2-bit colour (0-3) to 0-255
+        return two_bits * 85
+    rows = []
+    for row in range(480):
+        line = bytearray([0])               # PNG filter byte for each row
+        for col in range(640):
+            i = start + row * LINE + col
+            v = samples[i] if 0 <= i < len(samples) and samples[i] is not None else 0
+            r = ((v >> 0) & 1) << 1 | ((v >> 4) & 1)     # R1 R0
+            g = ((v >> 1) & 1) << 1 | ((v >> 5) & 1)     # G1 G0
+            b = ((v >> 2) & 1) << 1 | ((v >> 6) & 1)     # B1 B0
+            line += bytes([level(r), level(g), level(b)])
+        rows.append(bytes(line))
+
+    def chunk(kind, data):
+        return (struct.pack(">I", len(data)) + kind + data
+                + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF))
+
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n")
+        f.write(chunk(b"IHDR", struct.pack(">IIBBBBB", 640, 480, 8, 2, 0, 0, 0)))
+        f.write(chunk(b"IDAT", zlib.compress(b"".join(rows))))
+        f.write(chunk(b"IEND", b""))
+
 
 
 

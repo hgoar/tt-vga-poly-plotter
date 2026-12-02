@@ -23,6 +23,7 @@ async def check_frame(dut, A, B, C, zoom=0):
     scale = 16 if zoom else SCALE
     await load_curve(dut, A, B, C, zoom)
     samples, start = await capture_frame(dut)
+     save_frame_png(f"output/A{A}_B{B}_C{C}_zoom{zoom}.png", samples, start)
     heights = curve_heights(A, B, C, scale)
     wrong = frame_mismatches(samples, start, heights, scale)
     assert not wrong, (f"A={A} B={B} C={C} zoom={zoom}: {len(wrong)} wrong pixels, "
@@ -61,6 +62,7 @@ async def test_curve_frame(dut):
     samples = await read_uo_out(dut, FRAME + 2 * LINE)
     assert None not in samples, "uo_out had unknown (X) values after reset"
     start = find_frame_start(samples)
+    save_frame_png("output/default_curve.png", samples, start)
     heights = curve_heights(3, -5, 2)
     for row in range(480):
         got = columns_with(samples, start, row, GREEN)
