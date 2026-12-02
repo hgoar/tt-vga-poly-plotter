@@ -39,3 +39,4 @@ date,commit,commit message,logic cells,std cells,tap cells,utilisation %,setup s
 2026-12-01,2d952f4,Fixed the one clock lag in hvsync_generator.v,1060,1285,225,69.17,13.936,0.108,13.936,0.6049,0,0,0,0,23602
 2026-12-01,4e824ff,Merge branch 'clean_Build-' of https://github.com/hgoar/tt-vga-poly-plotter into clean_Build-,1088,1313,225,69.29,13.551,0.11,13.551,0.5672,0,0,0,0,22998
 2026-12-01,b342faf,"Fix set_pins (not async) and pin tests (fixed_point_5_3, zoom excluded from unused pins)",1088,1313,225,69.29,13.551,0.11,13.551,0.5672,0,0,0,0,22998
+2026-12-02,326540b,test_coefficients.py added and included in makefile,1088,1313,225,69.29,13.551,0.11,13.551,0.5672,0,0,0,0,22998
