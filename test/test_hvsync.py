@@ -39,8 +39,10 @@ async def test_hsync(dut):
 async def test_vsync(dut):
     """Every VSync pulse: 525 lines after the last one, 2 lines long."""
     await reset(dut)
-    # 4 frames of output gives at least 3 whole pulses
+    # 3 frames of output gives 3 pulses: the first comes about 491 lines after
+    # reset (which starts at line 524), then one every 525 lines
     samples = await read_uo_out(dut, 3 * FRAME)
+    
     assert None not in samples, "uo_out had unknown (X) values after reset"
     vs = [bool(v & VSYNC) for v in samples]
 
@@ -54,7 +56,7 @@ async def test_vsync(dut):
         gap = falls[n] - falls[n - 1]
         assert gap == FRAME, f"pulse {n}: {gap} clocks after the last one, expected {FRAME}"
 
-    # Every pulse that ends inside the capture is 2 lineslong
+    # Every pulse that ends inside the capture is 2 lines long
     for n, start in enumerate(falls):
         ends = [r for r in rises if r > start]
         if ends:
@@ -78,7 +80,7 @@ async def test_sync_positions (dut):
     # VSync starts at line 490, so the first falling edge is 490 lines after the start
     first_vs = next(i for i in range(start, start + FRAME) if not vs[i])
     row, col = divmod(first_vs - start, LINE)
-    assert (row, col) == (490, 0), f"VSync starts at row {row}, column {col}, expected row 490, column {0}"
+    assert (row, col) == (490, 0), f"VSync starts at row {row}, column {col}, expected row 490, column 0"
    
 
 

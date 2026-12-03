@@ -1,5 +1,8 @@
+
+import os
 import cocotb
 from cocotb.triggers import ClockCycles, FallingEdge
+GATE_LEVEL = os.environ.get("GATES") == "yes"
 from constants_and_functions import *
 from test_curve import load_curve                  # load A, B, C through the pins
 
@@ -23,7 +26,7 @@ async def test_change_mid_frame(dut):
     await ClockCycles(dut.clk, FRAME + FRAME // 2)              # about halfway down a frame
     load_from = FRAME + FRAME // 2
     await load_curve(dut, -0.5, 1, -3)
-    load_done = load_from + 60                                  # 3 loads, about 15 clocks each
+    load_done = load_from + 60                                   # 3 loads of 13 clocks (~40), plus margin
     samples = await recording
     assert None not in samples, "uo_out had unknown (X) values"
 

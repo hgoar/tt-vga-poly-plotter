@@ -25,10 +25,10 @@ project:
 # This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
 pinout:
   # Inputs
-  ui[0]: "coefficient select bit 0"
-  ui[1]: "coefficient select bit 1"
-  ui[2]: "coefficient load"
-  ui[3]: "zoom in/out"
+  ui[0]: "SEL0: coefficient select bit 0 (00 = A, 01 = B, 10 = C)"
+  ui[1]: "SEL1: coefficient select bit 1"
+  ui[2]: "LOAD: stores the coefficient on a low-to-high edge"
+  ui[3]: "ZOOM: 0 = 32 px per unit, 1 = 16 px per unit (zoomed out)"
   ui[4]: ""
   ui[5]: ""
   ui[6]: ""
@@ -44,15 +44,15 @@ pinout:
   uo[6]: "B0"
   uo[7]: "HSync"
 
-  # Bidirectional pins (not used)
-  uio[0]: "coefficient value bit 0 (fixed point 5.3) "
-  uio[1]: "coefficient value bit 1"
-  uio[2]: "coefficient value bit 2"
-  uio[3]: "coefficient value bit 3"
-  uio[4]: "coefficient value bit 4"
-  uio[5]: "coefficient value bit 5"
-  uio[6]: "coefficient value bit 6"
-  uio[7]: "coefficient value bit 7 (sign bit)"
+  # Bidirectional pins: used as inputs only, for the coefficient value (Q5.3, value x 8)
+  uio[0]: "Coefficient bit 0 (0.125)"
+  uio[1]: "Coefficient bit 1 (0.25)"
+  uio[2]: "Coefficient bit 2 (0.5)"
+  uio[3]: "Coefficient bit 3 (1)"
+  uio[4]: "Coefficient bit 4 (2)"
+  uio[5]: "Coefficient bit 5 (4)"
+  uio[6]: "Coefficient bit 6 (8)"
+  uio[7]: "Coefficient bit 7 (-16, sign)"
 
 # Do not change!
 yaml_version: 6

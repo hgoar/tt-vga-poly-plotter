@@ -1,8 +1,9 @@
 // Testbench for hvsync_generator.v
 //
-// Runs the sync generator for just over two frames, checks the counters and
-// outputs on every clock, and measures the pulses between edges. Prints PASS or
-// FAIL for each check and the number of errors at the end.
+// Runs the sync generator until the third VSync pulse (about 2.9 frames), so two
+// whole frames are measured between pulses. Checks the counters and outputs on
+// every clock, and measures the pulses between edges. Prints PASS or FAIL for
+// each check and the number of errors at the end.
 
 `default_nettype none
 `timescale 1ns / 1ps

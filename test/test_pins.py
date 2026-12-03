@@ -1,5 +1,8 @@
+
+import os
 import cocotb
 from cocotb.triggers import ClockCycles, FallingEdge, ReadOnly, RisingEdge
+GATE_LEVEL = os.environ.get("GATES") == "yes"
 from constants_and_functions import *
 
 # ui[7:4] are not used by the design. ui[3] is zoom, ui[2] load, ui[1:0] select.
@@ -23,7 +26,7 @@ async def test_pin_mapping(dut):
         "grey (grid line)": 0,
         "black":            next(x for x in range(640) if expected_colour(x, row, heights) == 0),
     }
-    # Green: the first curve pixel on any row near the top
+    # Green: the first curve pixel on row 0 or 1
     green_row, green_x = next((r, x) for r in range(2) for x in range(640)
                               if expected_colour(x, r, heights) == GREEN)
 
@@ -41,16 +44,15 @@ async def test_pin_mapping(dut):
     assert got == 0b10101010, f"green (curve) at row {green_row}, column {green_x}: pins {got:08b}, expected 10101010"
 
     # During the HSync pulse the syncs differ, so this tells HSync and VSync apart:
-    # HSync (bit 7) low, VSync (bit 3) high, colour black. The pulse reaches the pins
-    # at column 656
+    # HSync (bit 7) low, VSync (bit 3) high, colour black. The pulse starts at column 656.
     got = samples[start + row * LINE + 656]
     assert got == 0b00001000, f"during HSync: pins {got:08b}, expected 00001000"
 
 
 @cocotb.test()
 async def test_bidir_off(dut):
-    """The bidirectional pins are only inputs: uio_oe and uio_out stay 0,
-    including while a coefficient is being loaded through them."""
+    """The bidirectional pins are only inputs: uio_oe and uio_out stay 0 after
+    reset and after coefficients have been loaded through them."""
     await reset(dut)
 
     async def check(clocks, when):
@@ -63,8 +65,8 @@ async def test_bidir_off(dut):
 
     await check(2 * LINE, "after reset")
     await FallingEdge(dut.clk)                                 # leave ReadOnly before driving pins
-    await load_coefficient(dut, 0b00, fixed_point_5_3(-16))    # drive uio with every bit pattern
-    await load_coefficient(dut, 0b01, fixed_point_5_3(15.875))
+    await load_coefficient(dut, 0b00, fixed_point_5_3(-16))     # 10000000
+    await load_coefficient(dut, 0b01, fixed_point_5_3(15.875))  # 01111111: every uio bit driven both 0 and 1
     await check(2 * LINE, "after loading")
 
 

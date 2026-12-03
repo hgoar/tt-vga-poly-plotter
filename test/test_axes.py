@@ -30,14 +30,14 @@ async def test_axes_and_grid(dut):
 
 @cocotb.test()
 async def test_ticks(dut):
-    """Tick marks every unit (TICK pixels) along both axes, 4 pixels either side."""
+    """Tick marks every unit (TICK pixels) along both axes, in a band around each axis: rows 235-243 for the x-axis, columns 315-323 for the y-axis."""
     await reset(dut)
     samples = await read_uo_out(dut, 241 * LINE)        # down to row 240, the x-axis
     assert None not in samples, "uo_out had unknown (X) values after reset"
     start = find_frame_start(samples)
     curve = curve_heights(3, -5, 2)
 
-    # Along the x-axis: row 236 is 4 rows above it, inside the tick band.
+    # Along the x-axis: row 236 is inside the tick band (rows 235-243).
     # Every TICK-th column is white, unless the curve passes through it.
     row = 236
     green = set(expected_green(curve, row))
@@ -52,6 +52,7 @@ async def test_ticks(dut):
     want = [x for x in range(315, 324) if x not in green]
     got = columns_with(samples, start, row, WHITE)
     assert got == want, f"y-axis tick on row {row} at {got}, expected {want}"
+
 
 @cocotb.test()
 async def test_axis_thickness(dut):
@@ -72,6 +73,7 @@ async def test_axis_thickness(dut):
     col = 100
     got = [r for r in range(242) if colour_at(samples, start, col, r) == WHITE]
     assert got == [239, 240], f"column {col}: white at rows {got}, expected [239, 240]"
+
 
 @cocotb.test(skip=GATE_LEVEL)
 async def test_priority(dut):

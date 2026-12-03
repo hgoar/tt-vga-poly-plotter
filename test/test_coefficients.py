@@ -40,7 +40,8 @@ async def test_coefficient_loading(dut):
     await load_coefficient(dut, SELECT_NONE, fixed_point_5_3(15.875))
     assert stored(dut) == (20, -16, 8), f"select 11 changed a register: {stored(dut)}"
 
-    # Hold load down and change the value: only the value at the press is stored
+    # Hold load down and change the value: the value is stored once (3 clocks
+    # after the press), and changing it while load is still held stores nothing
     dut.uio_in.value = fixed_point_5_3(4) & 0xFF
     set_pins(dut, SELECT_A, 0)
     await ClockCycles(dut.clk, 3)
@@ -85,8 +86,9 @@ async def test_load_through_pins(dut):
     runs on the gate-level netlist: A = 0, B = 0, C = 1 draws the flat line y = 1,
     which is 32 pixels above the x-axis: row 208, green all the way across."""
     await reset(dut)
-    # Load straight away, so the capture still starts inside the first line
-    # (find_frame_start looks for the y-axis on row 1)
+    # Load straight away: the three loads take about 40 clocks, which is still
+    # inside the blanking before row 0 (reset starts at column 640 of line 524),
+    # so row 1 falls inside samples[LINE:2*LINE], where find_frame_start looks
     await load_coefficient(dut, SELECT_A, fixed_point_5_3(0))
     await load_coefficient(dut, SELECT_B, fixed_point_5_3(0))
     await load_coefficient(dut, SELECT_C, fixed_point_5_3(1))
