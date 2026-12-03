@@ -4,7 +4,7 @@
 * Two pins act as selecting the coefficient (ui[1:0]) and the value is set on uio[7:0]
 * Then load is pressed (ui[2]), and the values are stored in the corresponding register
 * 
-* The values are fixed point binary (at the moment) ranging from -16 (10000.000) (-128 in regular binary) to +15.875 (01111.111) (127 in regular binary)
+* The values are fixed point binary ranging from -16 (10000.000) (-128 in regular binary) to +15.875 (01111.111) (127 in regular binary)
 * After reset the registers hold the default curve, y= 3x^2 - 5x + 2
 */
 

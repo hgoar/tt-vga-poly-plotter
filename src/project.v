@@ -1,18 +1,20 @@
-
 /*
  * VGA polynomial plotter
  *
  * Draws the curve y = A*x^2 + B*x + C on a 640 x 480 VGA screen, over a grey
  * grid with white axes through the centre and tick marks along the axes.
  *
- * Scale: 32 pixels per unit, so the screen shows x from -10 to +10 and
- * y from -7.5 to +7.5. Zoomed out (ui[3] = 1): 16 pixels per unit, x from
- * -20 to +20. Grid lines are every 2 units and tick marks every 1 unit at
- * either scale (64 and 32 pixels, or 32 and 16 when zoomed out).
+ * Scale (at zoom = 0): 32 pixels per unit, so the screen shows x from -10 to +10 and
+ * y from -7.5 to +7.5. 
+ * (at zoom = 1 or zoomed out) (ui[3] = 1): 16 pixels per unit, x from -20 to +20 and 
+ * y from -15 to +15. 
+ * Grid lines are every 2 units and tick marks every 1 unit at either scale 
+ * (64 and 32 pixels, or 32 and 16 when zoomed out).
  *
  * The coefficients are in Q5.3 fixed point (8 bits: the real value x 8), so
- * they can range from -16 to +15.875 in steps of 0.125. For now they are fixed
- * at A = 3, B = -5, C = 2.
+ * they can range from -16 to +15.875 in steps of 0.125. The default curve is 
+ * y = 3x^2 - 5x + 2    
+ * so A = 3 in Q5.3 = 24, B = -5 in Q5.3 = -40, C = 2 in Q5.3 = 16
  *
  * The curve is calculated by forward differencing (a difference engine): one
  * column per clock, using two adders instead of multipliers. Each column is
@@ -115,9 +117,9 @@ module tt_um_hgoar_vga_plotter (
     wire       setup_step  = (pix_x >= 10'd641) & (pix_x <= 10'd650);
     wire [3:0] k           = 4'd10 - pix_x[3:0];   // 641 -> 9 ... 650 -> 0
  
-    wire signed [9:0] a_z = {{2{coeff_a[7]}}, coeff_a} <<< zoom_out;                // a'
+    wire signed [9:0] a_z = {{2{coeff_a[7]}}, coeff_a} <<< zoom_out;                
     wire signed [9:0] b_z = {{2{coeff_b[7]}}, coeff_b};
-    wire signed [9:0] c_z = {{2{coeff_c[7]}}, coeff_c} <<< ~zoom_out;               // c''
+    wire signed [9:0] c_z = {{2{coeff_c[7]}}, coeff_c} <<< ~zoom_out;               
  
     reg signed [9:0] digit_y0, digit_c1;
     always @(*) begin
@@ -134,14 +136,14 @@ module tt_um_hgoar_vga_plotter (
             default:          digit_c1 = 10'sd0;
         endcase
     end
-    wire signed [18:0] col_2 = {{9{a_z[9]}}, a_z} <<< 1;   // 2a'
+    wire signed [18:0] col_2 = {{9{a_z[9]}}, a_z} <<< 1;   
  
     reg signed [25:0] y_calc;
     reg signed [18:0] y_difference;
  
     // One shared adder per register: normal drawing or a setup step
     wire signed [25:0] add_a  = setup_step ? (y_calc <<< 1) : y_calc;
-    wire signed [25:0] add_b  = setup_step ? {{7{digit_y0[9]}}, digit_y0, 9'd0}       // digit x 512
+    wire signed [25:0] add_b  = setup_step ? {{7{digit_y0[9]}}, digit_y0, 9'd0}       
                                            : {{7{y_difference[18]}}, y_difference};
     wire signed [25:0] y_next = add_a + add_b;
  
