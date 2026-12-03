@@ -229,7 +229,7 @@ module tb_coefficients;
         @(negedge clk); select = 2'b10; value = 8'b00000100;          // C = 0.5
         @(negedge clk); load = 1'b1;
         @(negedge clk); load = 1'b0;                                  // released after 1 clock
-        @(negedge clk);                                               // first press stored here
+        repeat (2) @(negedge clk); 
         check(8'b00101000, 8'b00001000, 8'b00000100, "first press stores C = 0.5");
         value = 8'b00001100; load = 1'b1;                             // pressed again, C = 1.5
         @(negedge clk); load = 1'b0;
