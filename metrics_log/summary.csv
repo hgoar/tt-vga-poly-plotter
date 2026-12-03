@@ -58,3 +58,4 @@ date,commit,commit message,logic cells,std cells,tap cells,utilisation %,setup s
 2026-12-02,102ffd6,"""DESIGN_REPAIR_MAX_SLEW_PCT"": 40,",1202,1427,225,79.88,8.432,0.11,8.432,0.8552,0,0,0,0,29134
 2026-12-02,27dddaf,"""PL_TARGET_DENSITY_PCT"": 70,",1202,1427,225,79.88,8.432,0.11,8.432,0.8552,0,0,0,0,29134
 2026-12-03,fb899e6,Merge pull request #4 from hgoar/fix_timing,1202,1427,225,79.88,8.432,0.11,8.432,0.8552,0,0,0,0,29134
+2026-12-03,fdbbf53,Info.md documentation,1202,1427,225,79.88,8.432,0.11,8.432,0.8552,0,0,0,0,29134
