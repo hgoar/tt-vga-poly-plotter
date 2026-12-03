@@ -1,6 +1,8 @@
 
+import os
 import cocotb
 from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge
+GATE_LEVEL = os.environ.get("GATES") == "yes"
 from constants_and_functions import *
 from test_curve import load_curve, check_frame     # the frame helpers from test_curve.py
 
@@ -51,11 +53,11 @@ async def test_zoom_frames(dut):
 async def test_zoom_switch(dut):
     """Switching zoom while running: out, back in, out again; each next frame is right."""
     await reset(dut)
-    for zoom in (1, 0, 1):
+    for step, zoom in enumerate((1, 0, 1)):
         await set_zoom(dut, zoom)
         scale = ZOOMED_SCALE if zoom else SCALE
         samples, start = await capture_frame(dut)
-        save_frame_png(f"output/zoom_switch_{zoom}.png", samples, start)
+        save_frame_png(f"output/zoom_switch_{step}_zoom{zoom}.png", samples, start)
         wrong = frame_mismatches(samples, start, curve_heights(3, -5, 2, scale), scale)
         assert not wrong, f"after switching zoom to {zoom}: {len(wrong)} wrong pixels, first {wrong[:3]}"
 

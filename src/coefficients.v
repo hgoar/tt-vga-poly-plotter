@@ -4,8 +4,10 @@
 * Two pins act as selecting the coefficient (ui[1:0]) and the value is set on uio[7:0]
 * Then load is pressed (ui[2]), and the values are stored in the corresponding register
 * 
-* The values are fixed point binary (at the moment) ranging from -16 (10000.000) (-128 in regular binary) to +15.875 (01111.111) (127 in regular binary)
+* The values are fixed point binary ranging from -16 (10000.000) (-128 in regular binary) to +15.875 (01111.111) (127 in regular binary)
 * After reset the registers hold the default curve, y= 3x^2 - 5x + 2
+*
+* The select codes are: 00 = A, 01 = B, 10 = C, 00 = Nothing 
 */
 
 `default_nettype none
@@ -21,7 +23,8 @@ module coefficients (
     output wire signed [7:0] coeff_c
 ); 
 
-// 2 flip-flops to synchronise the inputs with the clock 
+// 2 flip-flops to synchronise the load with the clock 
+
 reg input_sync_0, input_sync_1; 
 always @ (posedge clk) begin
     input_sync_0 <= load;
@@ -31,6 +34,7 @@ end
 // load_last: the previous value of load 
 // A pulse only when load goes from 0 to 1
 // this means that if load is held, the value will only be stored once
+
 reg load_last; 
 always @(posedge clk) begin
     if (~rst_n) begin
@@ -42,7 +46,8 @@ end
 wire load_pressed = input_sync_1 & ~load_last; 
 
 
-// The coefficient registers 
+// The coefficient registers
+
 reg signed [7:0] a_coeff_reg; 
 reg signed [7:0] b_coeff_reg; 
 reg signed [7:0] c_coeff_reg; 
@@ -57,7 +62,7 @@ always @(posedge clk) begin
             2'b00: a_coeff_reg <= value;
             2'b01: b_coeff_reg <= value; 
             2'b10: c_coeff_reg <= value; 
-            default: ; 
+            default: ; // nothing 
         endcase 
     end 
 end 

@@ -1,7 +1,5 @@
-
-# SPDX-FileCopyrightText: © 2024 Tiny Tapeout
+# SPDX-FileCopyrightText: © 2026 Hermione Goar
 # SPDX-License-Identifier: Apache-2.0
-#
  
 import os
 import struct
@@ -15,6 +13,7 @@ GATE_LEVEL = os.environ.get("GATES") == "yes"
 # ---------------------------------------------------------------------------
 # Pins, colours and screen layout
 # ---------------------------------------------------------------------------
+
 # uo_out = {hsync, B0, G0, R0, vsync, B1, G1, R1}
 HSYNC  = 0x80          # active low
 VSYNC  = 0x08          # active low
@@ -29,9 +28,9 @@ LINE         = 800            # clocks per line
 FRAME        = LINE * 525     # clocks per frame
 H_SYNC_WIDTH = 96             # clocks of HSync per line
 V_SYNC_WIDTH = 2              # lines of VSync per frame
-SCALE        = 32             # pixels per unit
-GRID         = 64             # grid line every 2 units
-TICK         = 32             # tick mark every unit
+SCALE        = 32             # pixels per unit at zoom 0 (16 when zoomed out)
+GRID         = 64             # grid line every 2 units at zoom 0 (32 when zoomed out)
+TICK         = 32             # tick mark every unit at zoom 0 (16 when zoomed out)
  
 # ---------------------------------------------------------------------------
 # Functions
@@ -46,11 +45,12 @@ async def reset(dut):
     dut.rst_n.value = 0
     await ClockCycles(dut.clk, 10)
     dut.rst_n.value = 1
+
  
 def set_pins(dut, select, load, zoom=0):
-    """Write ui_in: select on ui[1:0], load on ui[2], zoom on ui[ZOOM_PIN].
-    Not async: it waits for nothing, so it must not need an await."""
+    """Write ui_in: select on ui[1:0], load on ui[2], zoom on ui[ZOOM_PIN]."""
     dut.ui_in.value = (zoom << ZOOM_PIN) | (load << 2) | select
+
  
 async def load_coefficient(dut, select, value, zoom=0):
     """Load an 8-bit value into a register the way a microcontroller would:
@@ -81,6 +81,7 @@ async def read_uo_out(dut, clocks):
         value = dut.uo_out.value
         samples.append(int(value) if value.is_resolvable else None)
     return samples
+
  
 def find_frame_start(samples):
     """Index in samples of row 0, column 0 of the picture.
@@ -92,6 +93,7 @@ def find_frame_start(samples):
     white = [i for i, c in enumerate(row1) if c == WHITE]
     assert len(white) == 2, f"couldn't find the y-axis on row 1: white at {white}"
     return white[0] - 319
+
  
 def colour_at(samples, start, col, row):
     """Colour bits of the pixel at column col, row row, or None if unknown or not recorded."""
@@ -99,20 +101,25 @@ def colour_at(samples, start, col, row):
     if i < 0 or i >= len(samples) or samples[i] is None:
         return None
     return samples[i] & COLOUR
+
  
 def columns_with(samples, start, row, colour):
     """Every visible column (0-639) on `row` that is exactly `colour`."""
     return [x for x in range(640) if colour_at(samples, start, x, row) == colour]
+
  
 def curve_heights(A, B, C, scale=SCALE):
     """Height of the curve in pixels above the x-axis, for columns 0..640, as the chip works it out.
- 
+
     With a, b, c the stored values (fixed_point_5_3) and p = column - 320, the chip keeps
     256 x the height in pixels, a whole number:
-        at 32 px per unit:  256 * y = a*p^2 + 32*b*p + 1024*c
-    then divides by 256 rounding down and clamps to 9 bits (-256 to 255).
+        at 32 px per unit (zoom 0):  256 * y = a*p^2   + 32*b*p + 1024*c
+        at 16 px per unit (zoom 1):  256 * y = 2*a*p^2 + 32*b*p + 512*c
+    (both are 32*a*p^2/scale + 32*b*p + 32*scale*c), then divides by 256
+    rounding down and clamps to 9 bits (-256 to 255).
     Column 640 is included because each column is joined to the next one.
     """
+
     a, b, c = fixed_point_5_3(A), fixed_point_5_3(B), fixed_point_5_3(C)
     heights = []
     for x in range(641):
@@ -157,7 +164,9 @@ def expected_colour(col, row, heights, scale=SCALE):
 async def capture_frame(dut):
     """Record the next whole picture, starting from the end of the next VSync pulse.
     Returns (samples, start), with start = the index of row 0, column 0.
-    VSync ends at row 492 (plus the sync delay); the picture starts 33 lines later."""
+    VSync ends at row 492, column 0, and the picture starts 33 lines later
+    (the back porch), at row 0 of the next frame."""
+
     samples = await read_uo_out(dut, FRAME + LINE)
     vs = [None if v is None else bool(v & VSYNC) for v in samples]
     rise = next(i for i in range(1, len(vs)) if vs[i - 1] is False and vs[i] is True)
@@ -179,6 +188,7 @@ def frame_mismatches(samples, start, heights, scale=SCALE):
             if got != want:
                 wrong.append((col, row, got, want))
     return wrong
+
 
 def save_frame_png(path, samples, start):
     """Save the visible picture (640 x 480) as a PNG, exactly as the chip drew it."""

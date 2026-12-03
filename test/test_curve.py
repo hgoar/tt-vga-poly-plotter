@@ -3,7 +3,7 @@ import random
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles, ReadOnly, RisingEdge
+from cocotb.triggers import ClockCycles, FallingEdge, ReadOnly, RisingEdge
 GATE_LEVEL = os.environ.get("GATES") == "yes"
 from constants_and_functions import *
 
@@ -143,8 +143,8 @@ async def test_random_curves(dut):
 
 @cocotb.test(skip=GATE_LEVEL)
 async def test_setup_values(dut):
-    """After the blank-period setup, y_calc and y_difference hold Y0 and col_1,
-    for both zoom levels, every extreme and 30 random settings."""
+    """After the front-porch setup, y_calc and y_difference hold Y0 and col_1
+    (in 1/256 pixel), for both zoom levels, every extreme and 30 random settings."""
     chip = dut.user_project
     await reset(dut)
     rng = random.Random(3)

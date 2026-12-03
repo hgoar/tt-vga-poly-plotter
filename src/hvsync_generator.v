@@ -1,5 +1,5 @@
 /*
- * VGA sync generator: 640 x 480 at 60 Hz from a 25.175 MHz pixel clock.
+ * VGA sync generator: 640 x 480 at 60 Hz. The standard pixel clock is 25.175 MHz
  *
  * One clock is one pixel. hpos and vpos count the pixel on screen right now, and
  * display_on is high while that pixel is inside the 640 x 480 picture, so a design
@@ -14,6 +14,8 @@
  *
  * hsync and vsync are active low, and are registered: they change one clock after
  * the counters do, which is what keeps them free of glitches on real silicon.
+ * They are compared one step early, so they change on the same clock
+ * edge as the counters: hsync is low for hpos 656-751, vsync for vpos 490-491.
  * reset is synchronous and active high (connect ~rst_n).
  */
 
@@ -51,6 +53,7 @@ module hvsync_generator (
     wire frame_end = (vpos == V_LAST);
 
     // Pixel counter along the line.
+    
     always @(posedge clk) begin
         if (reset)         hpos <= 10'd640;   // H_VISIBLE
         else if (line_end) hpos <= 10'd0;
@@ -58,6 +61,7 @@ module hvsync_generator (
     end
 
     // Line counter, which moves on at the end of every line.
+
     always @(posedge clk) begin
         if (reset) begin
             vpos <= 10'd524;   // V_LAST
@@ -70,6 +74,7 @@ module hvsync_generator (
     // Sync pulses, low inside the sync window. They are registered, so each is
     // compared one step early: hsync one clock before, vsync at the end of the
     // line before, so the pulses line up exactly with hpos and vpos.
+
     always @(posedge clk) begin
         if (reset) begin
             hsync <= 1'b1;
