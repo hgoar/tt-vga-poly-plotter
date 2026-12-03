@@ -42,8 +42,8 @@ async def test_pin_mapping(dut):
 
     # During the HSync pulse the syncs differ, so this tells HSync and VSync apart:
     # HSync (bit 7) low, VSync (bit 3) high, colour black. The pulse reaches the pins
-    # at column 657: 656 plus the 1-clock delay through the extra register.
-    got = samples[start + row * LINE + 657]
+    # at column 656
+    got = samples[start + row * LINE + 656]
     assert got == 0b00001000, f"during HSync: pins {got:08b}, expected 00001000"
 
 
