@@ -2,6 +2,8 @@
 
 # VGA Quadratic Plotter (`tt_um_hgoar_vga_plotter`)
 
+The repository archive can be accessed at https://github.com/hgoar/tt-vga-poly-plotter
+
 A Tiny Tapeout (SKY130) design that plots **y = Ax² + Bx + C** on a 640 × 480 VGA display, over white axes, tick marks and a grey grid. The coefficients are loaded through the input pins, and a zoom pin switches between 32 and 16 pixels per unit.
 
 ![Default curve, y = 3x² − 5x + 2](docs/zoom_switch_0.png)
