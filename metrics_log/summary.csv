@@ -62,3 +62,4 @@ date,commit,commit message,logic cells,std cells,tap cells,utilisation %,setup s
 2026-12-03,7efc98b,Full clean up of code and comments,1202,1427,225,79.88,8.432,0.11,8.432,0.8552,0,0,0,0,29134
 2026-12-03,5ee0a94,Updated READMEs,1202,1427,225,79.88,8.432,0.11,8.432,0.8552,0,0,0,0,29134
 2026-12-03,f7fce6c,Merge pull request #5 from hgoar/5B2_final,1202,1427,225,79.88,8.432,0.11,8.432,0.8552,0,0,0,0,29134
+2026-12-03,9ca41b2,Add Logbook via upload,1202,1427,225,79.88,8.432,0.11,8.432,0.8552,0,0,0,0,29134
